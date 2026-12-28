@@ -250,3 +250,29 @@ export function MoodIcon({
       );
   }
 }
+
+export function FormaLogo({ className = "h-5 w-5" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 32 32"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect width="32" height="32" rx="8" fill="#181715" />
+      <path
+        d="M9.5 23V11.5C9.5 9.84315 10.8431 8.5 12.5 8.5H22.5"
+        stroke="#FAF8F4"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+      <path
+        d="M9.5 15.5H19.5"
+        stroke="#FAF8F4"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+      <circle cx="21" cy="21" r="2.5" fill="#C6A467" />
+    </svg>
+  );
+}

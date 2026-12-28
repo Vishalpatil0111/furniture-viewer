@@ -22,6 +22,7 @@ import type { ZoneSelections } from "./three/useAnimatedMaterial";
 import type { StageMode } from "./three/StudioStage";
 import {
   CameraViewIcon,
+  FormaLogo,
   FurnitureSilhouette,
   MoodIcon,
   PlayTourIcon,
@@ -451,8 +452,8 @@ export function ShowroomClient() {
 
         {/* Full-Width Frosted Navbar on Mobile, Transparent Floating Pills on Laptop/Desktop */}
         <header className="hud-reveal pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-2 border-b border-stone-900/10 bg-[#FAF8F4]/90 px-4 py-2.5 backdrop-blur-md md:border-b-0 md:bg-transparent md:px-7 md:py-4 md:backdrop-blur-none">
-          <div className="pointer-events-auto flex items-center gap-2.5 md:rounded-full md:border md:border-stone-900/10 md:bg-[#FAF8F4]/90 md:px-4 md:py-2 md:shadow-sm md:backdrop-blur-md">
-            <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-stone-900" aria-hidden="true" />
+          <div className="pointer-events-auto flex items-center gap-2.5 md:rounded-full md:border md:border-stone-900/10 md:bg-[#FAF8F4]/90 md:py-1.5 md:pl-2 md:pr-4 md:shadow-sm md:backdrop-blur-md">
+            <FormaLogo className="h-6 w-6 shrink-0" />
             <span className="whitespace-nowrap text-xs font-semibold uppercase tracking-[0.2em] text-stone-900">
               Forma &amp; Co.
             </span>
