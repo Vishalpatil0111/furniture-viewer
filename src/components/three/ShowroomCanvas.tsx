@@ -36,6 +36,9 @@ interface ShowroomCanvasProps {
   stageMode: StageMode;
   wallHex: string;
   variantIndex: number;
+  lampOn: boolean;
+  onToggleLamp: () => void;
+  onReady?: () => void;
 }
 
 const VignetteShader = {
@@ -159,10 +162,35 @@ function CameraRig({
 
     if (isFirstMount.current || prefersReducedMotion()) {
       isFirstMount.current = false;
-      camera.position.set(px, py, pz);
-      controls.target.set(tx, ty, tz);
+      if (prefersReducedMotion()) {
+        camera.position.set(px, py, pz);
+        controls.target.set(tx, ty, tz);
+        controls.update();
+        return;
+      }
+
+      // Smooth cinematic pan-in on initial load
+      camera.position.set(px * 1.24 + 0.38, py + 0.3, pz * 1.22);
+      controls.target.set(tx - 0.15, ty + 0.08, tz);
       controls.update();
-      return;
+      isTweeningRef.current = true;
+
+      const introTl = gsap.timeline({
+        onUpdate: () => controls.update(),
+        onComplete: () => {
+          isTweeningRef.current = false;
+        },
+      });
+
+      introTl
+        .to(camera.position, { x: px, y: py, z: pz, duration: 1.35, ease: "power3.out" }, 0)
+        .to(controls.target, { x: tx, y: ty, z: tz, duration: 1.35, ease: "power3.out" }, 0);
+
+      activeTweenRef.current = introTl;
+      return () => {
+        introTl.kill();
+        isTweeningRef.current = false;
+      };
     }
 
     activeTweenRef.current?.kill();
@@ -236,12 +264,16 @@ function StageFurniture({
   customScale,
   slideDirection,
   variantIndex,
+  lampOn,
+  onToggleLamp,
 }: {
   pieceId: string;
   selections: ZoneSelections;
   customScale: [number, number, number];
   slideDirection: "next" | "prev";
   variantIndex: number;
+  lampOn: boolean;
+  onToggleLamp: () => void;
 }) {
   const groupRef = useRef<THREE.Group>(null);
   const [displayedId, setDisplayedId] = useState(pieceId);
@@ -388,6 +420,8 @@ function StageFurniture({
               pieceId={p.id}
               materials={materials}
               variantIndex={displayedId === p.id ? variantIndex : 0}
+              lampOn={lampOn}
+              onToggleLamp={onToggleLamp}
             />
           </group>
         ))
@@ -396,6 +430,8 @@ function StageFurniture({
           pieceId={displayedId}
           materials={materials}
           variantIndex={displayedId === pieceId ? variantIndex : 0}
+          lampOn={lampOn}
+          onToggleLamp={onToggleLamp}
         />
       )}
     </group>
@@ -554,6 +590,9 @@ export function ShowroomCanvas({
   stageMode,
   wallHex,
   variantIndex,
+  lampOn,
+  onToggleLamp,
+  onReady,
 }: ShowroomCanvasProps) {
   const scaledBounds: [number, number, number] = [
     piece.bounds[0] * customScale[0],
@@ -572,6 +611,9 @@ export function ShowroomCanvas({
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 1.02,
         }}
+        onCreated={() => {
+          setTimeout(() => onReady?.(), 320);
+        }}
       >
         <MoodLightingRig mood={mood} stageMode={stageMode} />
 
@@ -585,11 +627,13 @@ export function ShowroomCanvas({
           customScale={customScale}
           slideDirection={slideDirection}
           variantIndex={variantIndex}
+          lampOn={lampOn}
+          onToggleLamp={onToggleLamp}
         />
         {/* Persistent lamp pool light (intensity 0 when inactive so shaders never recompile) */}
         <pointLight
           position={[0.45, 1.4, 0]}
-          intensity={piece.id === "arc-lamp" ? 1.8 : 0}
+          intensity={piece.id === "arc-lamp" && lampOn ? 2.0 : 0}
           distance={5}
           color="#FFE5BF"
         />

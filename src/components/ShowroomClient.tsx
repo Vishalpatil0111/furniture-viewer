@@ -37,14 +37,7 @@ const ShowroomCanvas = dynamic(
   () => import("./three/ShowroomCanvas").then((mod) => mod.ShowroomCanvas),
   {
     ssr: false,
-    loading: () => (
-      <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[#EFECE4]">
-        <div className="h-7 w-7 animate-spin rounded-full border-2 border-stone-900/20 border-t-stone-900" />
-        <span className="text-[11px] font-medium uppercase tracking-[0.22em] text-stone-600">
-          Loading 3D Showroom…
-        </span>
-      </div>
-    ),
+    loading: () => null,
   }
 );
 
@@ -70,7 +63,7 @@ function buildDefaultDims(piece: FurniturePiece): [number, number, number] {
 }
 
 export function ShowroomClient() {
-  const [activeCategory, setActiveCategory] = useState<FurnitureCategory>("All");
+  const [activeCategory] = useState<FurnitureCategory>("All");
   const [activePieceId, setActivePieceId] = useState<string>(FURNITURE_CATALOG[0].id);
   const [selectionsByPiece, setSelectionsByPiece] = useState<Record<string, ZoneSelections>>(() => {
     const initial: Record<string, ZoneSelections> = {};
@@ -114,6 +107,8 @@ export function ShowroomClient() {
   const [wallId, setWallId] = useState<string>(WALL_SWATCHES[0].id);
   const [variantByPiece, setVariantByPiece] = useState<Record<string, number>>({});
   const [currency, setCurrency] = useState<CurrencyCode>("INR");
+  const [lampOn, setLampOn] = useState(true);
+  const [sceneReady, setSceneReady] = useState(false);
 
   const [cart, setCart] = useState<CartItem[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -332,6 +327,31 @@ export function ShowroomClient() {
         aria-label="3D Furniture Showroom"
         className="relative flex h-dvh w-full overflow-hidden"
       >
+        {/* Branded Forma & Co. Splash Loader Overlay with smooth zoom-in & scale */}
+        <div
+          aria-hidden={sceneReady}
+          className={`pointer-events-none fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[#EFECE4] transition-all duration-700 ease-out ${
+            sceneReady ? "scale-110 opacity-0" : "scale-100 opacity-100"
+          }`}
+        >
+          <div
+            className={`flex items-center gap-3 transition-transform duration-700 ease-out ${
+              sceneReady ? "scale-110" : "animate-[pulse_2.2s_ease-in-out_infinite] scale-100"
+            }`}
+          >
+            <FormaLogo className="h-10 w-10 shadow-sm" />
+            <span className="text-lg font-semibold uppercase tracking-[0.28em] text-stone-950">
+              Forma &amp; Co.
+            </span>
+          </div>
+          <div className="h-0.5 w-40 overflow-hidden rounded-full bg-stone-900/12">
+            <div className="h-full w-1/2 animate-pulse rounded-full bg-stone-900" />
+          </div>
+          <p className="text-[10.5px] font-medium uppercase tracking-[0.22em] text-stone-500">
+            Preparing 3D Showroom
+          </p>
+        </div>
+
         {/* Full-bleed 3D Canvas */}
         <ShowroomCanvas
           piece={activePiece}
@@ -346,6 +366,9 @@ export function ShowroomClient() {
           stageMode={stageMode}
           wallHex={activeWall.hex}
           variantIndex={activeVariantIndex}
+          lampOn={lampOn}
+          onToggleLamp={() => setLampOn((v) => !v)}
+          onReady={() => setSceneReady(true)}
         />
 
         {/* Full-Width Frosted Navbar on Mobile, Transparent Floating Pills on Laptop/Desktop */}
@@ -512,6 +535,20 @@ export function ShowroomClient() {
                   </button>
                 );
               })}
+              {activePiece.id === "arc-lamp" && (
+                <button
+                  type="button"
+                  onClick={() => setLampOn((v) => !v)}
+                  aria-pressed={lampOn}
+                  className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition sm:py-1 sm:text-[11px] ${
+                    lampOn
+                      ? "border-amber-700 bg-amber-100 text-amber-950"
+                      : "border-stone-900/15 bg-white/85 text-stone-700"
+                  }`}
+                >
+                  {lampOn ? "Lamp: On" : "Lamp: Off"}
+                </button>
+              )}
             </div>
           </div>
 
@@ -767,6 +804,20 @@ export function ShowroomClient() {
                 <span>{customizerOpen ? "Done" : "Customize"}</span>
                 <span className="tabular-nums opacity-85">{formatPrice(livePrice, currency)}</span>
               </button>
+              {activePiece.id === "arc-lamp" && (
+                <button
+                  type="button"
+                  onClick={() => setLampOn((v) => !v)}
+                  aria-pressed={lampOn}
+                  className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition sm:py-1 sm:text-[11px] ${
+                    lampOn
+                      ? "border-amber-700 bg-amber-100 text-amber-950"
+                      : "border-stone-900/15 bg-white/85 text-stone-700"
+                  }`}
+                >
+                  {lampOn ? "Lamp: On" : "Lamp: Off"}
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -1056,6 +1107,20 @@ export function ShowroomClient() {
               <p className="mt-1 text-sm font-medium text-stone-900">
                 WhatsApp &amp; Email Quote Export
               </p>
+              {activePiece.id === "arc-lamp" && (
+                <button
+                  type="button"
+                  onClick={() => setLampOn((v) => !v)}
+                  aria-pressed={lampOn}
+                  className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition sm:py-1 sm:text-[11px] ${
+                    lampOn
+                      ? "border-amber-700 bg-amber-100 text-amber-950"
+                      : "border-stone-900/15 bg-white/85 text-stone-700"
+                  }`}
+                >
+                  {lampOn ? "Lamp: On" : "Lamp: Off"}
+                </button>
+              )}
             </div>
           </div>
         </div>

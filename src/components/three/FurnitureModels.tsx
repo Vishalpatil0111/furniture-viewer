@@ -1,13 +1,16 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { RoundedBox } from "@react-three/drei";
+import gsap from "gsap";
 import type { ZoneId } from "@/data/furniture";
 
 interface ModelProps {
   materials: Record<ZoneId, THREE.MeshPhysicalMaterial>;
   variantIndex?: number;
+  lampOn?: boolean;
+  onToggleLamp?: () => void;
 }
 
 const ferruleMaterial = new THREE.MeshStandardMaterial({
@@ -742,7 +745,82 @@ export function PlatformBedModel({ materials, variantIndex = 0 }: ModelProps) {
   );
 }
 
-export function ArcLampModel({ materials, variantIndex = 0 }: ModelProps) {
+function HangingPullCord({
+  position,
+  lampOn,
+  onToggle,
+}: {
+  position: [number, number, number];
+  lampOn: boolean;
+  onToggle?: () => void;
+}) {
+  const cordRef = useRef<THREE.Group>(null);
+  const isFirst = useRef(true);
+
+  useEffect(() => {
+    if (isFirst.current) {
+      isFirst.current = false;
+      return;
+    }
+    const g = cordRef.current;
+    if (!g) return;
+    gsap.fromTo(
+      g.position,
+      { y: position[1] - 0.065 },
+      { y: position[1], duration: 0.55, ease: "elastic.out(1, 0.4)" }
+    );
+  }, [lampOn, position]);
+
+  return (
+    <group
+      ref={cordRef}
+      position={position}
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggle?.();
+      }}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        document.body.style.cursor = "pointer";
+      }}
+      onPointerOut={() => {
+        document.body.style.cursor = "auto";
+      }}
+    >
+      {/* Invisible generous hit-target cylinder for easy clicking */}
+      <mesh position={[0, -0.22, 0]} visible={false}>
+        <cylinderGeometry args={[0.08, 0.08, 0.5, 12]} />
+        <meshBasicMaterial />
+      </mesh>
+      {/* Hanging woven cord */}
+      <mesh position={[0, -0.18, 0]} castShadow>
+        <cylinderGeometry args={[0.005, 0.005, 0.36, 12]} />
+        <meshStandardMaterial color="#2A2826" roughness={0.8} />
+      </mesh>
+      {/* Big tactile pull-switch knob */}
+      <mesh position={[0, -0.39, 0]} castShadow>
+        <capsuleGeometry args={[0.032, 0.045, 12, 24]} />
+        <meshStandardMaterial
+          color={lampOn ? "#C8A96E" : "#3A3733"}
+          roughness={0.28}
+          metalness={0.85}
+        />
+      </mesh>
+      {/* Subtle ring collar on knob */}
+      <mesh position={[0, -0.345, 0]}>
+        <torusGeometry args={[0.016, 0.004, 10, 24]} />
+        <meshStandardMaterial color="#E6D2A2" roughness={0.25} metalness={0.9} />
+      </mesh>
+    </group>
+  );
+}
+
+export function ArcLampModel({
+  materials,
+  variantIndex = 0,
+  lampOn = true,
+  onToggleLamp,
+}: ModelProps) {
   const arcGeometry = useMemo(() => {
     const curve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(-0.38, 0.22, 0),
@@ -782,9 +860,13 @@ export function ArcLampModel({ materials, variantIndex = 0 }: ModelProps) {
           </mesh>
           <mesh position={[0, -0.02, 0]}>
             <sphereGeometry args={[0.065, 24, 24]} />
-            <meshStandardMaterial color="#FFF4DF" emissive="#FFDFAA" emissiveIntensity={2.2} />
+            <meshStandardMaterial
+              color={lampOn ? "#FFF4DF" : "#C8C2B8"}
+              emissive="#FFDFAA"
+              emissiveIntensity={lampOn ? 2.2 : 0.04}
+            />
           </mesh>
-          <pointLight position={[0, -0.05, 0]} intensity={0} distance={5} color="#FFE5BF" />
+          <HangingPullCord position={[0.08, -0.14, 0.06]} lampOn={lampOn} onToggle={onToggleLamp} />
         </group>
       </group>
     );
@@ -807,10 +889,14 @@ export function ArcLampModel({ materials, variantIndex = 0 }: ModelProps) {
           </mesh>
           <mesh>
             <sphereGeometry args={[0.135, 24, 24]} />
-            <meshStandardMaterial color="#FFF4DF" emissive="#FFDFAA" emissiveIntensity={2.1} />
+            <meshStandardMaterial
+              color={lampOn ? "#FFF4DF" : "#C8C2B8"}
+              emissive="#FFDFAA"
+              emissiveIntensity={lampOn ? 2.1 : 0.04}
+            />
           </mesh>
-          <pointLight position={[0, 0, 0]} intensity={0} distance={5} color="#FFE5BF" />
         </group>
+        <HangingPullCord position={[0.08, 1.58, 0.06]} lampOn={lampOn} onToggle={onToggleLamp} />
       </group>
     );
   }
@@ -841,13 +927,13 @@ export function ArcLampModel({ materials, variantIndex = 0 }: ModelProps) {
         <mesh position={[0, -0.02, 0]}>
           <sphereGeometry args={[0.065, 24, 24]} />
           <meshStandardMaterial
-            color="#FFF4DF"
+            color={lampOn ? "#FFF4DF" : "#C8C2B8"}
             emissive="#FFDFAA"
-            emissiveIntensity={2.2}
+            emissiveIntensity={lampOn ? 2.2 : 0.04}
             roughness={0.18}
           />
         </mesh>
-        <pointLight position={[0, -0.1, 0]} intensity={0} distance={5} color="#FFE5BF" />
+        <HangingPullCord position={[0.06, -0.06, 0.06]} lampOn={lampOn} onToggle={onToggleLamp} />
       </group>
     </group>
   );
@@ -857,10 +943,14 @@ export function ProceduralFurniture({
   pieceId,
   materials,
   variantIndex = 0,
+  lampOn = true,
+  onToggleLamp,
 }: {
   pieceId: string;
   materials: Record<ZoneId, THREE.MeshPhysicalMaterial>;
   variantIndex?: number;
+  lampOn?: boolean;
+  onToggleLamp?: () => void;
 }) {
   switch (pieceId) {
     case "lounge-chair":
@@ -876,7 +966,14 @@ export function ProceduralFurniture({
     case "platform-bed":
       return <PlatformBedModel materials={materials} variantIndex={variantIndex} />;
     case "arc-lamp":
-      return <ArcLampModel materials={materials} variantIndex={variantIndex} />;
+      return (
+        <ArcLampModel
+          materials={materials}
+          variantIndex={variantIndex}
+          lampOn={lampOn}
+          onToggleLamp={onToggleLamp}
+        />
+      );
     default:
       return <LoungeChairModel materials={materials} variantIndex={variantIndex} />;
   }
