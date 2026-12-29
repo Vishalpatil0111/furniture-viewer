@@ -11,7 +11,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import gsap from "gsap";
-import { FURNITURE_CATALOG, type CameraPose, type FurniturePiece, type StudioMoodConfig } from "@/data/furniture";
+import type { CameraPose, FurniturePiece, StudioMoodConfig } from "@/data/furniture";
 import { DimensionGuides } from "./DimensionGuides";
 import { ProceduralFurniture } from "./FurnitureModels";
 import { StudioStage, type StageMode } from "./StudioStage";
@@ -366,16 +366,12 @@ function StageFurniture({
 
   return (
     <group ref={groupRef} position={[0, 0.005, 0]}>
-      {/* Pre-mount all 7 pieces so switching has zero geometry/shader load delay */}
-      {FURNITURE_CATALOG.map((p) => (
-        <group key={p.id} visible={displayedId === p.id}>
-          <ProceduralFurniture
-            pieceId={p.id}
-            materials={materials}
-            variantIndex={displayedId === p.id ? variantIndex : 0}
-          />
-        </group>
-      ))}
+      {/* Mount only the active piece so first load doesn't compile all 7 models at once */}
+      <ProceduralFurniture
+        pieceId={displayedId}
+        materials={materials}
+        variantIndex={displayedId === pieceId ? variantIndex : 0}
+      />
     </group>
   );
 }
@@ -553,8 +549,8 @@ export function ShowroomCanvas({
       >
         <MoodLightingRig mood={mood} stageMode={stageMode} />
 
-        {/* Multi-softbox procedural studio HDR reflections */}
-        <Environment resolution={256} frames={1} environmentIntensity={mood.envIntensity}>
+        {/* Multi-softbox procedural studio HDR reflections (resolution=64 for fast PMREM startup) */}
+        <Environment resolution={64} frames={1} environmentIntensity={mood.envIntensity}>
           <Lightformer
             form="rect"
             intensity={2.8}
@@ -610,7 +606,7 @@ export function ShowroomCanvas({
           blur={2.0}
           far={3.0}
           frames={1}
-          resolution={256}
+          resolution={128}
           color="#1D1915"
         />
 

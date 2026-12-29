@@ -1,7 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { MATERIALS, resolveSwatch, type ZoneId } from "@/data/furniture";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  MATERIALS,
+  formatPrice,
+  resolveSwatch,
+  type CurrencyCode,
+  type ZoneId,
+} from "@/data/furniture";
 import type { ZoneSelections } from "@/components/three/useAnimatedMaterial";
 
 export interface CartItem {
@@ -17,6 +23,7 @@ interface QuoteDrawerProps {
   open: boolean;
   onClose: () => void;
   items: CartItem[];
+  currency: CurrencyCode;
   onRemove: (uid: string) => void;
   onClear: () => void;
 }
@@ -25,12 +32,13 @@ export function QuoteDrawer({
   open,
   onClose,
   items,
+  currency,
   onRemove,
   onClear,
 }: QuoteDrawerProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [submitted, setSubmitted] = useState(false);
-  const [email, setEmail] = useState("");
+  const [customerNote, setCustomerNote] = useState("");
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -45,15 +53,47 @@ export function QuoteDrawer({
 
   const total = items.reduce((sum, item) => sum + item.price, 0);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitted(true);
-    setTimeout(() => {
-      onClear();
-      setSubmitted(false);
-      setEmail("");
-      onClose();
-    }, 1600);
+  const quoteSummaryText = useMemo(() => {
+    const lines = [
+      "Forma & Co. (Concept Project) — Furniture Quote Inquiry",
+      "----------------------------------------",
+      ...items.map((item, idx) => {
+        const specs = (Object.keys(item.selections) as ZoneId[])
+          .map((z) => {
+            const sel = item.selections[z];
+            if (!sel) return null;
+            const mat = MATERIALS[sel.material];
+            const sw = resolveSwatch(sel.material, sel.swatchId);
+            return `${mat.name} (${sw.name})`;
+          })
+          .filter(Boolean)
+          .join(", ");
+        return `${idx + 1}. ${item.pieceName} — ${item.dimensions} — ${formatPrice(item.price, currency)}\n   Finishes: ${specs}`;
+      }),
+      "----------------------------------------",
+      `Estimated Total: ${formatPrice(total, currency)}`,
+    ];
+
+    if (customerNote.trim()) {
+      lines.push(`Customer Note / Contact: ${customerNote.trim()}`);
+    }
+
+    return lines.join("\n");
+  }, [items, total, currency, customerNote]);
+
+  const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(quoteSummaryText)}`;
+  const mailtoUrl = `mailto:studio@formaandco.example?subject=${encodeURIComponent(
+    "Furniture Quote Request — Forma & Co."
+  )}&body=${encodeURIComponent(quoteSummaryText)}`;
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(quoteSummaryText);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Clipboard may be unavailable in restricted contexts
+    }
   };
 
   return (
@@ -69,33 +109,35 @@ export function QuoteDrawer({
       <div className="flex items-center justify-between border-b border-stone-200 px-6 py-4">
         <div>
           <h1 id="quote-dialog-title" className="text-lg font-medium tracking-tight">
-            Studio Quote &amp; Cart
+            Quote Inquiry
           </h1>
           <p className="text-xs text-stone-600">
-            {items.length} configured {items.length === 1 ? "piece" : "pieces"}
+            {items.length} configured {items.length === 1 ? "piece" : "pieces"} · Concept Project Demo
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close quote drawer"
-          className="rounded-full border border-stone-300 px-3 py-1 text-xs font-medium text-stone-700 transition hover:bg-stone-200/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900"
-        >
-          Close
-        </button>
+        <div className="flex items-center gap-2">
+          {items.length > 0 && (
+            <button
+              type="button"
+              onClick={onClear}
+              className="rounded-full px-2.5 py-1 text-xs text-stone-500 transition hover:bg-stone-200/70 hover:text-stone-900"
+            >
+              Clear
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close quote drawer"
+            className="rounded-full border border-stone-300 px-3 py-1 text-xs font-medium text-stone-700 transition hover:bg-stone-200/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900"
+          >
+            Close
+          </button>
+        </div>
       </div>
 
-      <div className="max-h-[55vh] overflow-y-auto px-6 py-4">
-        {submitted ? (
-          <div className="rounded-xl border border-emerald-800/20 bg-emerald-50/80 p-5 text-center">
-            <p className="text-sm font-medium text-emerald-950">
-              Quote request received
-            </p>
-            <p className="mt-1 text-xs text-emerald-800">
-              Our studio team will send your specification sheet shortly.
-            </p>
-          </div>
-        ) : items.length === 0 ? (
+      <div className="max-h-[48vh] overflow-y-auto px-6 py-4">
+        {items.length === 0 ? (
           <p className="py-10 text-center text-sm text-stone-600">
             Your quote list is empty. Customize a piece and click Add to Quote.
           </p>
@@ -112,7 +154,7 @@ export function QuoteDrawer({
                       {item.pieceName}
                     </span>
                     <span className="shrink-0 text-sm font-medium tabular-nums text-stone-900">
-                      ${item.price.toLocaleString()}
+                      {formatPrice(item.price, currency)}
                     </span>
                   </div>
                   <p className="mt-0.5 text-[11px] text-stone-500">{item.dimensions}</p>
@@ -153,35 +195,52 @@ export function QuoteDrawer({
         )}
       </div>
 
-      {items.length > 0 && !submitted && (
-        <form onSubmit={handleSubmit} className="border-t border-stone-200 px-6 py-4">
+      {items.length > 0 && (
+        <div className="border-t border-stone-200 px-6 py-4">
           <div className="mb-3 flex items-center justify-between text-sm">
             <span className="text-stone-600">Estimated Total</span>
             <span className="text-base font-semibold tabular-nums text-stone-950">
-              ${total.toLocaleString()}
+              {formatPrice(total, currency)}
             </span>
           </div>
-          <div className="flex gap-2">
-            <label htmlFor="quote-email" className="sr-only">
-              Email for quote
-            </label>
-            <input
-              id="quote-email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="studio@yourcompany.com"
-              className="min-w-0 flex-1 rounded-full border border-stone-300 bg-white px-4 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-stone-900"
-            />
-            <button
-              type="submit"
-              className="shrink-0 rounded-full bg-stone-900 px-5 py-2 text-sm font-medium text-stone-50 transition hover:bg-stone-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900"
+
+          <label htmlFor="quote-note" className="sr-only">
+            Your name, city, or phone number (optional)
+          </label>
+          <input
+            id="quote-note"
+            type="text"
+            value={customerNote}
+            onChange={(e) => setCustomerNote(e.target.value)}
+            placeholder="Your name / city / phone (optional)"
+            className="mb-3 w-full rounded-full border border-stone-300 bg-white px-4 py-2 text-xs text-stone-900 placeholder:text-stone-400 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-stone-900"
+          />
+
+          <div className="grid grid-cols-2 gap-2">
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-center rounded-full bg-emerald-800 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-900"
             >
-              Request Quote
-            </button>
+              Send via WhatsApp
+            </a>
+            <a
+              href={mailtoUrl}
+              className="flex items-center justify-center rounded-full bg-stone-900 px-4 py-2.5 text-xs font-semibold text-stone-50 transition hover:bg-stone-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900"
+            >
+              Send via Email
+            </a>
           </div>
-        </form>
+
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="mt-2 w-full rounded-full border border-stone-300 py-1.5 text-[11px] font-medium text-stone-700 transition hover:bg-stone-200/60"
+          >
+            {copied ? "Specification Copied ✓" : "Copy Specification Summary"}
+          </button>
+        </div>
       )}
     </dialog>
   );

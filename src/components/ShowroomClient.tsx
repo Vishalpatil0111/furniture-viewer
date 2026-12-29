@@ -9,8 +9,10 @@ import {
   MATERIALS,
   STUDIO_MOODS,
   WALL_SWATCHES,
+  formatPrice,
   resolveSwatch,
   type CameraPose,
+  type CurrencyCode,
   type DesignerLook,
   type FurnitureCategory,
   type FurniturePiece,
@@ -37,9 +39,10 @@ const ShowroomCanvas = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-full w-full items-center justify-center bg-[#EFECE4]">
-        <span className="text-xs uppercase tracking-[0.2em] text-stone-500">
-          Initializing Studio…
+      <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[#EFECE4]">
+        <div className="h-7 w-7 animate-spin rounded-full border-2 border-stone-900/20 border-t-stone-900" />
+        <span className="text-[11px] font-medium uppercase tracking-[0.22em] text-stone-600">
+          Loading 3D Showroom…
         </span>
       </div>
     ),
@@ -112,6 +115,7 @@ export function ShowroomClient() {
   const [stageMode, setStageMode] = useState<StageMode>("room");
   const [wallId, setWallId] = useState<string>(WALL_SWATCHES[0].id);
   const [variantByPiece, setVariantByPiece] = useState<Record<string, number>>({});
+  const [currency, setCurrency] = useState<CurrencyCode>("INR");
 
   const [cart, setCart] = useState<CartItem[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -882,7 +886,7 @@ export function ShowroomClient() {
                 className="flex shrink-0 items-center gap-1.5 rounded-full bg-stone-900 px-3.5 py-2.5 text-[11px] font-semibold text-stone-50 shadow-lg transition hover:bg-stone-800 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-stone-900 sm:gap-2 sm:px-4"
               >
                 <span>{customizerOpen ? "Done" : "Customize"}</span>
-                <span className="tabular-nums opacity-85">${livePrice.toLocaleString()}</span>
+                <span className="tabular-nums opacity-85">{formatPrice(livePrice, currency)}</span>
               </button>
             </div>
           </div>
@@ -949,7 +953,7 @@ export function ShowroomClient() {
                 </span>
                 <span className="text-[11px] text-stone-600">
                   {activeMaterialSpec.priceDelta > 0
-                    ? `+$${activeMaterialSpec.priceDelta}`
+                    ? `+${formatPrice(activeMaterialSpec.priceDelta, currency)}`
                     : "Included"}
                 </span>
               </div>
@@ -1060,7 +1064,7 @@ export function ShowroomClient() {
               </div>
             </div>
 
-            {/* Live Price & Add to Quote */}
+            {/* Live Price, Currency Switcher & Add to Quote */}
             <div className="mt-3.5 border-t border-stone-900/10 pt-3">
               <div className="flex items-end justify-between">
                 <div>
@@ -1070,9 +1074,19 @@ export function ShowroomClient() {
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="text-[10px] text-stone-500">Price</p>
+                  <div className="flex items-center justify-end gap-1.5">
+                    <p className="text-[10px] text-stone-500">Price</p>
+                    <button
+                      type="button"
+                      onClick={() => setCurrency((c) => (c === "INR" ? "USD" : "INR"))}
+                      title="Switch currency (₹ / $)"
+                      className="rounded-full border border-stone-900/15 px-1.5 py-0.5 text-[9.5px] font-semibold text-stone-700 hover:bg-stone-200/70"
+                    >
+                      {currency === "INR" ? "₹ INR" : "$ USD"}
+                    </button>
+                  </div>
                   <p className="text-xl font-semibold tabular-nums tracking-tight text-stone-950">
-                    ${livePrice.toLocaleString()}
+                    {formatPrice(livePrice, currency)}
                   </p>
                 </div>
               </div>
@@ -1122,43 +1136,48 @@ export function ShowroomClient() {
         )}
       </section>
 
-      {/* Optional Quick-Scroll Strip Below Hero */}
+      {/* Concept Project Capabilities Strip Below Hero */}
       <section
-        aria-label="Studio craft and specifications"
+        aria-label="Concept project overview"
         className="border-t border-stone-900/10 bg-[#FAF8F4] px-6 py-8 sm:px-10"
       >
-        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-6 sm:grid-cols-4">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-500">
-              Materials
-            </p>
-            <p className="mt-1 text-sm font-medium text-stone-900">
-              FSC Timber &amp; Belgian Textiles
-            </p>
-          </div>
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-500">
-              Craftsmanship
-            </p>
-            <p className="mt-1 text-sm font-medium text-stone-900">
-              Made-to-Order in 2–4 Weeks
-            </p>
-          </div>
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-500">
-              Guarantee
-            </p>
-            <p className="mt-1 text-sm font-medium text-stone-900">
-              10-Year Structural Warranty
-            </p>
-          </div>
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-500">
-              Trade &amp; Studio
-            </p>
-            <p className="mt-1 text-sm font-medium text-stone-900">
-              Custom Finishes &amp; Swatch Kits
-            </p>
+        <div className="mx-auto max-w-6xl">
+          <p className="mb-4 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-stone-500">
+            Concept Project · Interactive 3D Showroom Demo
+          </p>
+          <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-500">
+                3D Catalog
+              </p>
+              <p className="mt-1 text-sm font-medium text-stone-900">
+                7 Pieces · 21 Silhouettes
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-500">
+                Real-Time PBR
+              </p>
+              <p className="mt-1 text-sm font-medium text-stone-900">
+                Multi-Zone Fabrics, Wood &amp; Metal
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-500">
+                Custom Sizing
+              </p>
+              <p className="mt-1 text-sm font-medium text-stone-900">
+                Live W × D × H &amp; 3D Callouts
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-500">
+                Direct Inquiry
+              </p>
+              <p className="mt-1 text-sm font-medium text-stone-900">
+                WhatsApp &amp; Email Quote Export
+              </p>
+            </div>
           </div>
         </div>
       </section>
@@ -1168,6 +1187,7 @@ export function ShowroomClient() {
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         items={cart}
+        currency={currency}
         onRemove={(uid) => setCart((prev) => prev.filter((i) => i.uid !== uid))}
         onClear={() => setCart([])}
       />

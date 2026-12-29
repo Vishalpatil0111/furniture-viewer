@@ -129,7 +129,13 @@ function buildPbrSet(kind: PbrKind): PbrTextureSet {
   const cached = pbrCache.get(kind);
   if (cached) return cached;
 
-  const size = 256;
+  const isMicro =
+    kind === "boucle" ||
+    kind === "linen" ||
+    kind === "velvet" ||
+    kind === "leather" ||
+    kind === "brushed-metal";
+  const size = isMicro ? 64 : 128;
   const height = new Float32Array(size * size);
 
   const albedoCanvas = document.createElement("canvas");
@@ -293,14 +299,14 @@ export function getPbrForMaterial(materialId: MaterialId): PbrTextureSet {
 
 let plankFloorCache: PbrTextureSet | null = null;
 
-/** Generates a 512x512 seamless wide-plank oak floor PBR texture set */
+/** Generates a 128x128 seamless wide-plank oak floor PBR texture set */
 export function getPlankFloorTextures(): PbrTextureSet {
   if (typeof document === "undefined") {
     return { albedoMap: null, normalMap: null, roughnessMap: null, normalScale: 0 };
   }
   if (plankFloorCache) return plankFloorCache;
 
-  const size = 256;
+  const size = 128;
   const height = new Float32Array(size * size);
 
   const albedoCanvas = document.createElement("canvas");
@@ -375,14 +381,14 @@ export function getPlankFloorTextures(): PbrTextureSet {
 
 let limewashCache: PbrTextureSet | null = null;
 
-/** Generates a 512x512 seamless Venetian limewash plaster PBR texture set */
+/** Generates a 128x128 seamless Venetian limewash plaster PBR texture set */
 export function getLimewashWallTextures(): PbrTextureSet {
   if (typeof document === "undefined") {
     return { albedoMap: null, normalMap: null, roughnessMap: null, normalScale: 0 };
   }
   if (limewashCache) return limewashCache;
 
-  const size = 256;
+  const size = 128;
   const height = new Float32Array(size * size);
 
   const albedoCanvas = document.createElement("canvas");

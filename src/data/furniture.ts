@@ -685,6 +685,18 @@ export const DESIGNER_LOOKS: DesignerLook[] = [
   },
 ];
 
+export type CurrencyCode = "INR" | "USD";
+
+const USD_TO_INR = 85;
+
+export function formatPrice(usdAmount: number, currency: CurrencyCode): string {
+  if (currency === "INR") {
+    const inr = Math.round((usdAmount * USD_TO_INR) / 100) * 100;
+    return `₹${inr.toLocaleString("en-IN")}`;
+  }
+  return `$${usdAmount.toLocaleString("en-US")}`;
+}
+
 export function resolveSwatch(materialId: MaterialId, swatchId: string): SwatchOption {
   const mat = MATERIALS[materialId];
   return mat.swatches.find((s) => s.id === swatchId) ?? mat.swatches[0];
