@@ -27,7 +27,6 @@ import {
   FormaLogo,
   FurnitureSilhouette,
   MoodIcon,
-  PlayTourIcon,
   ResetIcon,
   RotateIcon,
   RulerIcon,
@@ -109,7 +108,6 @@ export function ShowroomClient() {
   const [autoRotate, setAutoRotate] = useState(true);
   const [moodId, setMoodId] = useState<StudioMoodId>("daylight");
   const [showDimensions, setShowDimensions] = useState(false);
-  const [tourActive, setTourActive] = useState(false);
   const [customizerOpen, setCustomizerOpen] = useState(false);
   const [slideDirection, setSlideDirection] = useState<"next" | "prev">("next");
   const [stageMode, setStageMode] = useState<StageMode>("room");
@@ -147,110 +145,6 @@ export function ShowroomClient() {
 
     return () => ctx.revert();
   }, []);
-
-  // Keyboard shortcut: Shift + R toggles Director Auto-Tour, Escape stops it
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.shiftKey && (e.key === "R" || e.key === "r")) {
-        e.preventDefault();
-        setTourActive((prev) => !prev);
-      } else if (e.key === "Escape" && tourActive) {
-        setTourActive(false);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [tourActive]);
-
-  // Choreographed Director Auto-Tour sequence for 60fps reel recording
-  useEffect(() => {
-    if (!tourActive) return;
-
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    const scheduleStep = (delayMs: number, fn: () => void) => {
-      timers.push(setTimeout(fn, delayMs));
-    };
-
-    const findPiece = (id: string) => FURNITURE_CATALOG.find((p) => p.id === id);
-
-    // Beat 0: Solis Lounge Chair in Daylight
-    const chair = findPiece("lounge-chair");
-    scheduleStep(0, () => {
-      if (chair) {
-        setActiveCategory("All");
-        setActivePieceId(chair.id);
-        setActiveZoneId(chair.zones[0].id);
-        setMoodId("daylight");
-        setShowDimensions(false);
-        setCameraAngle("hero");
-        setCameraTrigger((n) => n + 1);
-        setAutoRotate(true);
-      }
-    });
-
-    // Beat 1: Mid-Century Walnut + Detail camera
-    scheduleStep(2600, () => {
-      if (chair) {
-        setActiveLookId("mid-century-walnut");
-        setSelectionsByPiece((prev) => ({
-          ...prev,
-          [chair.id]: {
-            primary: { material: "leather", swatchId: "cognac" },
-            frame: { material: "brushed-brass", swatchId: "brushed-brass" },
-            accent: { material: "velvet", swatchId: "olive" },
-          },
-        }));
-      }
-      setCameraAngle("detail");
-      setCameraTrigger((n) => n + 1);
-    });
-
-    // Beat 2: Vesper Sofa + Golden Hour + Dimensions
-    scheduleStep(5800, () => {
-      const sofa = findPiece("modular-sofa");
-      if (sofa) {
-        setActivePieceId(sofa.id);
-        setActiveZoneId(sofa.zones[0].id);
-        setMoodId("golden");
-        setCameraAngle("hero");
-        setCameraTrigger((n) => n + 1);
-        setShowDimensions(true);
-      }
-    });
-
-    // Beat 3: Halo Arc Lamp + Evening Gallery
-    scheduleStep(9600, () => {
-      const lamp = findPiece("arc-lamp");
-      if (lamp) {
-        setShowDimensions(false);
-        setActivePieceId(lamp.id);
-        setActiveZoneId(lamp.zones[0].id);
-        setMoodId("evening");
-        setCameraAngle("hero");
-        setCameraTrigger((n) => n + 1);
-      }
-    });
-
-    // Beat 4: Aarhus Dining Table + Top View + Daylight
-    scheduleStep(13400, () => {
-      const table = findPiece("dining-table");
-      if (table) {
-        setActivePieceId(table.id);
-        setActiveZoneId(table.zones[0].id);
-        setMoodId("daylight");
-        setCameraAngle("top");
-        setCameraTrigger((n) => n + 1);
-      }
-    });
-
-    scheduleStep(17200, () => {
-      setTourActive(false);
-    });
-
-    return () => {
-      timers.forEach(clearTimeout);
-    };
-  }, [tourActive]);
 
   const currentSelections = useMemo(
     () => selectionsByPiece[activePiece.id] ?? buildDefaultSelections(activePiece),
@@ -860,21 +754,6 @@ export function ShowroomClient() {
                   className="flex shrink-0 items-center justify-center rounded-full p-1.5 text-stone-700 transition hover:bg-stone-200/70 hover:text-stone-950 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-stone-900 sm:p-2"
                 >
                   <ResetIcon className="h-3.5 w-3.5" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setTourActive((v) => !v)}
-                  aria-pressed={tourActive}
-                  title="Play Choreographed Reel Tour (Shift+R)"
-                  className={`flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-medium transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-stone-900 sm:px-3 ${
-                    tourActive
-                      ? "bg-amber-900 text-amber-50"
-                      : "bg-stone-900/8 text-stone-900 hover:bg-stone-900/15"
-                  }`}
-                >
-                  <PlayTourIcon playing={tourActive} className="h-3 w-3" />
-                  <span>{tourActive ? "Stop" : "Tour"}</span>
                 </button>
               </div>
 

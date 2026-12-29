@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { ContactShadows, Environment, Lightformer, OrbitControls } from "@react-three/drei";
+import { ContactShadows, Environment, OrbitControls } from "@react-three/drei";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -11,7 +11,12 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import gsap from "gsap";
-import type { CameraPose, FurniturePiece, StudioMoodConfig } from "@/data/furniture";
+import {
+  FURNITURE_CATALOG,
+  type CameraPose,
+  type FurniturePiece,
+  type StudioMoodConfig,
+} from "@/data/furniture";
 import { DimensionGuides } from "./DimensionGuides";
 import { ProceduralFurniture } from "./FurnitureModels";
 import { StudioStage, type StageMode } from "./StudioStage";
@@ -129,15 +134,17 @@ function CameraRig({
   const { camera, size } = useThree();
   const activeTweenRef = useRef<gsap.core.Timeline | null>(null);
   const isFirstMount = useRef(true);
-  const autoRotateRef = useRef(autoRotate);
-
-  useEffect(() => {
-    autoRotateRef.current = autoRotate;
-  }, [autoRotate]);
+  const isTweeningRef = useRef(false);
 
   // Pull camera back on mobile & tablet/small-laptop screens so furniture fits with breathing room
   const responsiveZoomFactor =
     size.width < 640 ? 1.42 : size.width < 1280 ? 1.28 : 1.0;
+
+  useFrame(() => {
+    if (controlsRef.current) {
+      controlsRef.current.autoRotate = !isTweeningRef.current && autoRotate;
+    }
+  });
 
   useEffect(() => {
     const controls = controlsRef.current;
@@ -159,6 +166,7 @@ function CameraRig({
     }
 
     activeTweenRef.current?.kill();
+    isTweeningRef.current = true;
     controls.autoRotate = false;
 
     const tl = gsap.timeline({
@@ -166,7 +174,7 @@ function CameraRig({
         controls.update();
       },
       onComplete: () => {
-        controls.autoRotate = autoRotateRef.current;
+        isTweeningRef.current = false;
       },
     });
 
@@ -196,7 +204,7 @@ function CameraRig({
 
     return () => {
       tl.kill();
-      controls.autoRotate = autoRotateRef.current;
+      isTweeningRef.current = false;
     };
   }, [camera, cameraPose, cameraTrigger, responsiveZoomFactor]);
 
@@ -213,10 +221,10 @@ function CameraRig({
       maxPolarAngle={Math.PI / 2 - 0.04}
       minAzimuthAngle={stageMode === "room" ? -0.32 : -Infinity}
       maxAzimuthAngle={stageMode === "room" ? Math.PI * 0.65 : Infinity}
-      autoRotate={autoRotate}
       autoRotateSpeed={0.85}
       onStart={() => {
         activeTweenRef.current?.kill();
+        isTweeningRef.current = false;
       }}
     />
   );
@@ -237,6 +245,7 @@ function StageFurniture({
 }) {
   const groupRef = useRef<THREE.Group>(null);
   const [displayedId, setDisplayedId] = useState(pieceId);
+  const [prewarmed, setPrewarmed] = useState(false);
   const displayedIdRef = useRef(pieceId);
   const materials = useAnimatedZoneMaterials(selections);
   const isInitial = useRef(true);
@@ -347,7 +356,13 @@ function StageFurniture({
   }, [pieceId]);
 
   useEffect(() => {
+    // Pre-warm remaining models after initial paint so first load stays fast
+    // while subsequent transitions (like #5 <-> #6) have zero geometry compile jerk.
+    const timer = setTimeout(() => {
+      setPrewarmed(true);
+    }, 1200);
     return () => {
+      clearTimeout(timer);
       swapTlRef.current?.kill();
     };
   }, []);
@@ -366,12 +381,23 @@ function StageFurniture({
 
   return (
     <group ref={groupRef} position={[0, 0.005, 0]}>
-      {/* Mount only the active piece so first load doesn't compile all 7 models at once */}
-      <ProceduralFurniture
-        pieceId={displayedId}
-        materials={materials}
-        variantIndex={displayedId === pieceId ? variantIndex : 0}
-      />
+      {prewarmed ? (
+        FURNITURE_CATALOG.map((p) => (
+          <group key={p.id} visible={displayedId === p.id}>
+            <ProceduralFurniture
+              pieceId={p.id}
+              materials={materials}
+              variantIndex={displayedId === p.id ? variantIndex : 0}
+            />
+          </group>
+        ))
+      ) : (
+        <ProceduralFurniture
+          pieceId={displayedId}
+          materials={materials}
+          variantIndex={displayedId === pieceId ? variantIndex : 0}
+        />
+      )}
     </group>
   );
 }
@@ -549,41 +575,8 @@ export function ShowroomCanvas({
       >
         <MoodLightingRig mood={mood} stageMode={stageMode} />
 
-        {/* Multi-softbox procedural studio HDR reflections (resolution=64 for fast PMREM startup) */}
-        <Environment resolution={64} frames={1} environmentIntensity={mood.envIntensity}>
-          <Lightformer
-            form="rect"
-            intensity={2.8}
-            color="#FFFDF8"
-            position={[0, 5.5, 1.5]}
-            rotation={[Math.PI / 2, 0, 0]}
-            scale={[9, 5, 1]}
-          />
-          <Lightformer
-            form="rect"
-            intensity={1.8}
-            color="#FFF5E6"
-            position={[5, 2.8, 3]}
-            rotation={[0, -Math.PI / 3, 0]}
-            scale={[5, 4, 1]}
-          />
-          <Lightformer
-            form="rect"
-            intensity={1.4}
-            color="#EEF1F6"
-            position={[-5.5, 2.5, 1.5]}
-            rotation={[0, Math.PI / 2, 0]}
-            scale={[6, 4, 1]}
-          />
-          <Lightformer
-            form="ring"
-            intensity={1.2}
-            color="#FFF8EC"
-            position={[0, 3, -5]}
-            rotation={[0, 0, 0]}
-            scale={[4, 4, 1]}
-          />
-        </Environment>
+        {/* Real Studio HDRI environment reflections */}
+        <Environment files="/hdri/studio.hdr" environmentIntensity={mood.envIntensity} />
 
         <StudioStage mood={mood} stageMode={stageMode} wallHex={wallHex} />
         <StageFurniture
@@ -592,6 +585,13 @@ export function ShowroomCanvas({
           customScale={customScale}
           slideDirection={slideDirection}
           variantIndex={variantIndex}
+        />
+        {/* Persistent lamp pool light (intensity 0 when inactive so shaders never recompile) */}
+        <pointLight
+          position={[0.45, 1.4, 0]}
+          intensity={piece.id === "arc-lamp" ? 1.8 : 0}
+          distance={5}
+          color="#FFE5BF"
         />
         <DimensionGuides
           bounds={scaledBounds}
